@@ -13,43 +13,33 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Unpack ZIP and fix GxMscreenClient.kt
+      - name: Unpack uploaded ZIP project
         shell: bash
         run: |
           set -e
           ZIP_FILE=$(find . -maxdepth 3 -name "*.zip" | head -n 1)
-          if [ -n "$ZIP_FILE" ]; then
-            mkdir -p _unpacked
-            unzip -q -o "$ZIP_FILE" -d _unpacked
-            if [ -d "_unpacked/Gx-MAS-Remote" ]; then
-              cp -r _unpacked/Gx-MAS-Remote/. .
-            else
-              cp -r _unpacked/. .
-            fi
-            rm -rf _unpacked
+          if [ -z "$ZIP_FILE" ]; then
+            echo "No .zip archive found; assuming files are already unpacked."
+            exit 0
           fi
-
-          FILE="app/src/main/java/com/mas/gxremote/GxMscreenClient.kt"
-          if [ -f "$FILE" ]; then
-            python3 -c '
-from pathlib import Path
-import re
-p = Path("app/src/main/java/com/mas/gxremote/GxMscreenClient.kt")
-s = p.read_text(encoding="utf-8", errors="ignore")
-s = re.sub(r"Regex\([^\n]*LOCATION[^\n]*\)", "Regex(\"\"\"(?i)LOCATION:\\\\s*(.+)text\"\"\").replace(\"text\", \"(.+)\")", s)
-s = s.replace("Regex(\"\"\"(?i)LOCATION:\\\\s*(.+)text\"\"\").replace(\"text\", \"(.+)\")", "Regex(\"\"\"(?i)LOCATION:\\\\s*(.+)text\"\"\")")
-s = s.replace("(?i)LOCATION:\\\\s*(.+)text", "(?i)LOCATION:\\\\s*(.+)")
-p.write_text(s, encoding="utf-8")
-'
+          echo "Found archive: $ZIP_FILE"
+          mkdir -p _unpacked
+          unzip -q -o "$ZIP_FILE" -d _unpacked
+          if [ -d "_unpacked/Gx-MAS-Remote" ]; then
+            cp -r _unpacked/Gx-MAS-Remote/* .
+          else
+            cp -r _unpacked/* .
           fi
+          rm -rf _unpacked
+          ls -la
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
-          java-version: "17"
-          distribution: "temurin"
+          java-version: '17'
+          distribution: 'temurin'
 
-      - name: Build APK
+      - name: Setup Gradle Wrapper & Build Debug APK
         shell: bash
         run: |
           set -e
