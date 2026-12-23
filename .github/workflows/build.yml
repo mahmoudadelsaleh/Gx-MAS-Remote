@@ -18,19 +18,17 @@ jobs:
         run: |
           set -e
           ZIP_FILE=$(find . -maxdepth 3 -name "*.zip" | head -n 1)
-          if [ -z "$ZIP_FILE" ]; then
-            echo "No .zip archive found; assuming files are already unpacked."
-            exit 0
+          if [ -n "$ZIP_FILE" ]; then
+            echo "Found archive: $ZIP_FILE"
+            mkdir -p _unpacked
+            unzip -q -o "$ZIP_FILE" -d _unpacked
+            if [ -d "_unpacked/Gx-MAS-Remote" ]; then
+              cp -r _unpacked/Gx-MAS-Remote/* .
+            else
+              cp -r _unpacked/* .
+            fi
+            rm -rf _unpacked
           fi
-          echo "Found archive: $ZIP_FILE"
-          mkdir -p _unpacked
-          unzip -q -o "$ZIP_FILE" -d _unpacked
-          if [ -d "_unpacked/Gx-MAS-Remote" ]; then
-            cp -r _unpacked/Gx-MAS-Remote/* .
-          else
-            cp -r _unpacked/* .
-          fi
-          rm -rf _unpacked
           ls -la
 
       - name: Patch Kotlin regex escape in unpacked project
@@ -40,13 +38,19 @@ jobs:
           FILE="app/src/main/java/com/mas/gxremote/GxMscreenClient.kt"
           if [ -f "$FILE" ]; then
             python3 - <<'PY'
+import re
 from pathlib import Path
 p = Path("app/src/main/java/com/mas/gxremote/GxMscreenClient.kt")
-s = p.read_text(encoding="utf-8")
-s = s.replace('Regex("(?i)LOCATION:\\s*(.+)")', 'Regex("""(?i)LOCATION:\\s*(.+)""")')
+s = p.read_text(encoding="utf-8", errors="ignore")
+s = re.sub(
+    r'Regex\((?:""")?"?\(\?i\)LOCATION:.*?\)',
+    r'Regex("""(?i)LOCATION:\\s*(.+)""")',
+    s
+)
+s = s.replace('\\s', r'\s')
 p.write_text(s, encoding="utf-8")
+print("Patched GxMscreenClient.kt successfully")
 PY
-            echo "Patched GxMscreenClient.kt"
           fi
 
       - name: Set up JDK 17
