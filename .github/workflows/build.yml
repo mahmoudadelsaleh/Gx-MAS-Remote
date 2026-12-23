@@ -13,26 +13,23 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Unpack uploaded ZIP project
+      - name: Unpack ZIP into isolated folder
         shell: bash
         run: |
           set -e
           ZIP_FILE=$(find . -maxdepth 3 -name "*.zip" | head -n 1)
           if [ -z "$ZIP_FILE" ]; then
-            echo "No .zip archive found; assuming files are already unpacked."
-            exit 0
+            echo "No .zip archive found."
+            exit 1
           fi
-          echo "Found archive: $ZIP_FILE"
-          mkdir -p _unpacked
-          unzip -q -o "$ZIP_FILE" -d _unpacked
-          if [ -d "_unpacked/Gx-MAS-Remote" ]; then
-            cp -r _unpacked/Gx-MAS-Remote/. .
-          else
-            cp -r _unpacked/. .
+          rm -rf _src
+          mkdir -p _src
+          unzip -q -o "$ZIP_FILE" -d _src
+          if [ -d "_src/Gx-MAS-Remote" ]; then
+            mv _src/Gx-MAS-Remote/* _src/
+            rmdir _src/Gx-MAS-Remote
           fi
-          rm -rf _unpacked
-          sed -i 's/android:tabIndicatorColor/app:tabIndicatorColor/g; s/android:tabSelectedTextColor/app:tabSelectedTextColor/g; s/android:tabTextColor/app:tabTextColor/g' app/src/main/res/layout/activity_main.xml || true
-          ls -la
+          sed -i 's/android:tabIndicatorColor/app:tabIndicatorColor/g; s/android:tabSelectedTextColor/app:tabSelectedTextColor/g; s/android:tabTextColor/app:tabTextColor/g' _src/app/src/main/res/layout/activity_main.xml || true
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -40,10 +37,11 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Setup Gradle Wrapper & Build Debug APK
+      - name: Build Debug APK from unpacked folder
         shell: bash
         run: |
           set -e
+          cd _src
           if [ ! -f "./gradlew" ]; then
             gradle wrapper --gradle-version 8.9 --no-daemon
           fi
@@ -54,4 +52,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Gx-MAS-Remote-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: _src/app/build/outputs/apk/debug/app-debug.apk
