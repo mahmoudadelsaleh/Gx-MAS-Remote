@@ -26,13 +26,13 @@ jobs:
           mkdir -p _unpacked
           unzip -q -o "$ZIP_FILE" -d _unpacked
           if [ -d "_unpacked/Gx-MAS-Remote" ]; then
-            cp -r _unpacked/Gx-MAS-Remote/* .
+            cp -r _unpacked/Gx-MAS-Remote/. .
           else
-            cp -r _unpacked/* .
+            cp -r _unpacked/. .
           fi
           rm -rf _unpacked
+          sed -i 's/android:tabIndicatorColor/app:tabIndicatorColor/g; s/android:tabSelectedTextColor/app:tabSelectedTextColor/g; s/android:tabTextColor/app:tabTextColor/g' app/src/main/res/layout/activity_main.xml || true
           ls -la
-sed -i 's/android:tabIndicatorColor/app:tabIndicatorColor/g; s/android:tabSelectedTextColor/app:tabSelectedTextColor/g; s/android:tabTextColor/app:tabTextColor/g' app/src/main/res/layout/activity_main.xml
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
