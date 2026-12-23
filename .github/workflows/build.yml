@@ -1,19 +1,54 @@
-      - name: Unpack ZIP into isolated folder
-        shell: bash
+name: Build Gx MAS Remote APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare project
         run: |
           set -e
           ZIP_FILE=$(find . -maxdepth 3 -name "*.zip" | head -n 1)
-          if [ -z "$ZIP_FILE" ]; then
-            echo "No .zip archive found."
-            exit 1
+          if [ -n "$ZIP_FILE" ]; then
+            rm -rf _src
+            mkdir -p _src
+            unzip -q -o "$ZIP_FILE" -d _src
+            if [ -d "_src/Gx-MAS-Remote" ]; then
+              cp -r _src/Gx-MAS-Remote/. _src/
+              rm -rf _src/Gx-MAS-Remote
+            fi
+            WORKDIR="_src"
+          else
+            WORKDIR="."
           fi
-          rm -rf _src
-          mkdir -p _src
-          unzip -q -o "$ZIP_FILE" -d _src
-          if [ -d "_src/Gx-MAS-Remote" ]; then
-            shopt -s dotglob nullglob
-            mv _src/Gx-MAS-Remote/* _src/
-            shopt -u dotglob nullglob
-            rm -rf _src/Gx-MAS-Remote
+          echo "WORKDIR=$WORKDIR" >> $GITHUB_ENV
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Build APK
+        run: |
+          set -e
+          cd "$WORKDIR"
+          if [ ! -f "./gradlew" ]; then
+            gradle wrapper --gradle-version 8.9 --no-daemon
           fi
-          sed -i 's/android:tabIndicatorColor/app:tabIndicatorColor/g; s/android:tabSelectedTextColor/app:tabSelectedTextColor/g; s/android:tabTextColor/app:tabTextColor/g' _src/app/src/main/res/layout/activity_main.xml || true
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gx-MAS-Remote-debug
+          path: ${{ env.WORKDIR }}/app/build/outputs/apk/debug/app-debug.apk
