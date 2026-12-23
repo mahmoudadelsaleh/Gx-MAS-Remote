@@ -25,6 +25,10 @@ jobs:
               cp -r _src/Gx-MAS-Remote/. _src/
               rm -rf _src/Gx-MAS-Remote
             fi
+            LAYOUT="_src/app/src/main/res/layout/activity_main.xml"
+            if [ -f "$LAYOUT" ]; then
+              sed -i 's/android:tabIndicatorColor/app:tabIndicatorColor/g; s/android:tabSelectedTextColor/app:tabSelectedTextColor/g; s/android:tabTextColor/app:tabTextColor/g' "$LAYOUT"
+            fi
             WORKDIR="_src"
           else
             WORKDIR="."
